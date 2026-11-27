@@ -10,6 +10,7 @@ export function normalizeAnswer(value) {
   return String(value)
     .toLowerCase()
     .replace(/ё/g, "е")
+    .replace(/\//g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -340,6 +341,7 @@ export class Host {
   maskWord() {
     return [...this.word]
       .map((char, index) => {
+        if (/\s/.test(char)) return "/";
         if (!/[a-zа-яё0-9]/i.test(char)) return char;
         return this.revealed.has(index) ? char : "_";
       })
