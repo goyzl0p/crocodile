@@ -11,5 +11,5 @@
 // Таблицы Postgres не нужны. Игра использует только Realtime:
 // Broadcast для сообщений и Presence для списка игроков.
 
-export const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
-export const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY";
+export const SUPABASE_URL = "https://gmbmuijfvdnllwxhyjkn.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_tNBImSlfHzpzilFwHv0X-g_MtyiUNLi";
