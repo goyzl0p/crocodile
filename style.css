@@ -411,6 +411,10 @@ canvas.drawable {
   cursor: crosshair;
 }
 
+canvas.drawable.mode-fill {
+  cursor: cell;
+}
+
 /* --- tools --- */
 
 .tools {
@@ -442,6 +446,54 @@ canvas.drawable {
 
 .swatch.active {
   box-shadow: 0 0 0 2px var(--primary);
+}
+
+.custom-color {
+  --picked: #111827;
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(
+    #ef4444,
+    #eab308,
+    #22c55e,
+    #0ea5e9,
+    #6366f1,
+    #ec4899,
+    #ef4444
+  );
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+
+.custom-color::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--picked);
+  pointer-events: none;
+}
+
+.custom-color.active {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.custom-color input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .tool-group {
@@ -924,9 +976,22 @@ canvas.drawable {
     padding: 6px;
   }
 
+  .palette {
+    flex: 0 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
   .swatch {
+    flex: 0 0 auto;
     width: 24px;
     height: 24px;
+  }
+
+  .custom-color {
+    width: 26px;
+    height: 26px;
   }
 
   .btn.tool {

@@ -10,16 +10,20 @@ const $ = (id) => document.getElementById(id);
 
 const PALETTE = [
   "#111827",
+  "#6b7280",
+  "#ffffff",
   "#ef4444",
   "#f97316",
   "#eab308",
+  "#84cc16",
   "#22c55e",
+  "#14b8a6",
   "#0ea5e9",
+  "#3b82f6",
   "#6366f1",
   "#a855f7",
   "#ec4899",
-  "#78716c",
-  "#ffffff",
+  "#78350f",
 ];
 
 const DURATIONS = [60, 90, 120];
@@ -57,6 +61,12 @@ const board = new Board($("board"), {
   onPoints: (stroke, points) =>
     net?.send("stroke-points", { id: stroke.id, points }),
   onEnd: (stroke) => net?.send("stroke-end", { id: stroke.id }),
+  onFill: (stroke) =>
+    net?.send("fill", {
+      id: stroke.id,
+      color: stroke.color,
+      point: [stroke.points[0], stroke.points[1]],
+    }),
   onUndo: (len) => net?.send("undo", { len }),
   onClear: () => net?.send("clear", {}),
 });
@@ -193,6 +203,9 @@ function handleIncoming(msg, local) {
       break;
     case "stroke-end":
       if (!isDrawer()) board.remoteEnd(msg);
+      break;
+    case "fill":
+      if (!isDrawer()) board.remoteFill(msg);
       break;
     case "undo":
       if (!isDrawer()) board.remoteUndo(msg.len);
@@ -722,28 +735,34 @@ function buildPalette() {
     button.title = color;
     button.addEventListener("click", () => {
       board.setColor(color);
-      board.setEraser(false);
+      board.setMode("brush");
       updateTools();
     });
     box.appendChild(button);
   }
+  $("color-picker").value = board.color;
   updateTools();
 }
 
 function updateTools() {
+  const mode = board.mode;
   for (const button of $("palette").children) {
-    button.classList.toggle(
-      "active",
-      !board.eraser && button.dataset.color === board.color
-    );
+    button.classList.toggle("active", button.dataset.color === board.color);
   }
+
+  const custom = $("custom-color");
+  custom.style.setProperty("--picked", board.color);
+  custom.classList.toggle("active", !PALETTE.includes(board.color));
+  $("color-picker").value = board.color;
+
   for (const button of $("sizes").children) {
     button.classList.toggle(
       "active",
       Number(button.dataset.size) === board.width
     );
   }
-  $("btn-eraser").classList.toggle("active", board.eraser);
+  $("btn-eraser").classList.toggle("active", mode === "eraser");
+  $("btn-fill").classList.toggle("active", mode === "fill");
 }
 
 // --- запуск ---
@@ -842,9 +861,22 @@ function init() {
   });
 
   $("btn-eraser").addEventListener("click", () => {
-    board.setEraser(!board.eraser);
+    board.setMode(board.mode === "eraser" ? "brush" : "eraser");
     updateTools();
   });
+
+  $("btn-fill").addEventListener("click", () => {
+    board.setMode(board.mode === "fill" ? "brush" : "fill");
+    updateTools();
+  });
+
+  const pickColor = (event) => {
+    board.setColor(event.target.value);
+    board.setMode("brush");
+    updateTools();
+  };
+  $("color-picker").addEventListener("input", pickColor);
+  $("color-picker").addEventListener("change", pickColor);
 
   $("btn-undo").addEventListener("click", () => board.undo());
   $("btn-clear").addEventListener("click", () => board.clear());

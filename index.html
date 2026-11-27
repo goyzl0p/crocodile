@@ -99,6 +99,14 @@
 
             <div id="tools" class="tools hidden">
               <div id="palette" class="palette"></div>
+              <label class="custom-color" id="custom-color" title="Любой цвет">
+                <input
+                  type="color"
+                  id="color-picker"
+                  value="#111827"
+                  aria-label="Выбрать любой цвет"
+                />
+              </label>
               <div id="sizes" class="tool-group">
                 <button
                   class="size active"
@@ -127,6 +135,9 @@
               </div>
               <button id="btn-eraser" class="btn tool" type="button">
                 Ластик
+              </button>
+              <button id="btn-fill" class="btn tool" type="button">
+                Заливка
               </button>
               <button id="btn-undo" class="btn tool" type="button">
                 Отменить

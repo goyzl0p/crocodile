@@ -4,6 +4,97 @@
 
 const MIN_DISTANCE = 0.0016;
 
+function hexToRgb(hex) {
+  const clean = String(hex).replace("#", "").trim();
+  if (!/^[0-9a-f]{6}$/i.test(clean)) return null;
+  const value = parseInt(clean, 16);
+  return {
+    r: (value >> 16) & 255,
+    g: (value >> 8) & 255,
+    b: value & 255,
+    a: 255,
+  };
+}
+
+// Flood fill for one connected area of the canvas.
+// Changes image.data in place. Returns true if anything was painted.
+export function floodFill(image, x, y, color, tolerance = 40) {
+  const { data, width, height } = image;
+  if (!data || x < 0 || y < 0 || x >= width || y >= height) return false;
+
+  const start = (y * width + x) * 4;
+  const sr = data[start];
+  const sg = data[start + 1];
+  const sb = data[start + 2];
+  const sa = data[start + 3];
+
+  const near = (index) =>
+    Math.abs(data[index] - sr) <= tolerance &&
+    Math.abs(data[index + 1] - sg) <= tolerance &&
+    Math.abs(data[index + 2] - sb) <= tolerance &&
+    Math.abs(data[index + 3] - sa) <= tolerance;
+
+  // Paint color is too close to the target. A second pass would loop.
+  if (
+    Math.abs(color.r - sr) <= tolerance &&
+    Math.abs(color.g - sg) <= tolerance &&
+    Math.abs(color.b - sb) <= tolerance &&
+    Math.abs(color.a - sa) <= tolerance
+  ) {
+    return false;
+  }
+
+  const paint = (index) => {
+    data[index] = color.r;
+    data[index + 1] = color.g;
+    data[index + 2] = color.b;
+    data[index + 3] = color.a;
+  };
+
+  const stack = [[x, y]];
+  let changed = false;
+
+  while (stack.length) {
+    const [seedX, seedY] = stack.pop();
+    let left = seedX;
+    while (left >= 0 && near((seedY * width + left) * 4)) left -= 1;
+    left += 1;
+
+    let spanUp = false;
+    let spanDown = false;
+    let px = left;
+
+    while (px < width && near((seedY * width + px) * 4)) {
+      paint((seedY * width + px) * 4);
+      changed = true;
+
+      if (seedY > 0) {
+        const up = near(((seedY - 1) * width + px) * 4);
+        if (up && !spanUp) {
+          stack.push([px, seedY - 1]);
+          spanUp = true;
+        } else if (!up) {
+          spanUp = false;
+        }
+      }
+
+      if (seedY < height - 1) {
+        const down = near(((seedY + 1) * width + px) * 4);
+        if (down && !spanDown) {
+          stack.push([px, seedY + 1]);
+          spanDown = true;
+        } else if (!down) {
+          spanDown = false;
+        }
+      }
+
+      px += 1;
+    }
+  }
+
+  return changed;
+}
+
 export class Board {
   constructor(canvas, handlers = {}) {
     this.canvas = canvas;
@@ -18,7 +109,7 @@ export class Board {
     this.interactive = false;
     this.color = "#111827";
     this.width = 0.012;
-    this.eraser = false;
+    this.mode = "brush";
 
     this.pointerId = null;
     this.flushTimer = null;
@@ -53,8 +144,10 @@ export class Board {
     this.width = width;
   }
 
-  setEraser(value) {
-    this.eraser = !!value;
+  setMode(mode) {
+    this.mode = mode === "fill" || mode === "eraser" ? mode : "brush";
+    this.canvas.classList.toggle("mode-fill", this.mode === "fill");
+    this.canvas.classList.toggle("mode-eraser", this.mode === "eraser");
   }
 
   resize() {
@@ -85,15 +178,22 @@ export class Board {
     if (!this.interactive) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
+
+    if (this.mode === "fill") {
+      this.fillAt(event);
+      return;
+    }
+
     try {
       this.canvas.setPointerCapture(event.pointerId);
     } catch {}
     this.pointerId = event.pointerId;
 
+    const eraser = this.mode === "eraser";
     const stroke = {
       id: "s" + Math.random().toString(36).slice(2, 10),
-      color: this.eraser ? "#ffffff" : this.color,
-      width: this.eraser ? this.width * 3 : this.width,
+      color: eraser ? "#ffffff" : this.color,
+      width: eraser ? this.width * 3 : this.width,
       points: [],
       drawn: 0,
       sent: 0,
@@ -169,6 +269,12 @@ export class Board {
   }
 
   drawFrom(stroke, fromIndex) {
+    if (stroke.kind === "fill") {
+      this.applyFill(stroke.points[0], stroke.points[1], stroke.color);
+      stroke.drawn = 2;
+      return;
+    }
+
     const points = stroke.points;
     if (points.length < 2) return;
     const ctx = this.ctx;
@@ -200,7 +306,8 @@ export class Board {
   }
 
   redraw() {
-    this.ctx.clearRect(0, 0, this.w, this.h);
+    this.ctx.fillStyle = "#ffffff";
+    this.ctx.fillRect(0, 0, this.w, this.h);
     for (const stroke of this.strokes) {
       stroke.drawn = 0;
       this.drawFrom(stroke, 0);
@@ -238,6 +345,41 @@ export class Board {
     this.handlers.onClear?.();
   }
 
+  fillAt(event) {
+    const point = this.pointOf(event);
+    const color = this.color;
+    if (!this.applyFill(point[0], point[1], color)) return;
+
+    const stroke = {
+      id: "f" + Math.random().toString(36).slice(2, 10),
+      kind: "fill",
+      color,
+      points: [point[0], point[1]],
+      drawn: 2,
+      sent: 2,
+    };
+    this.strokes.push(stroke);
+    this.handlers.onFill?.(stroke);
+  }
+
+  applyFill(nx, ny, color) {
+    if (typeof this.ctx.getImageData !== "function") return true;
+    const width = this.canvas.width;
+    const height = this.canvas.height;
+    if (!width || !height) return false;
+
+    const rgb = hexToRgb(color);
+    if (!rgb) return false;
+
+    const x = Math.min(width - 1, Math.max(0, Math.floor(nx * width)));
+    const y = Math.min(height - 1, Math.max(0, Math.floor(ny * height)));
+    const image = this.ctx.getImageData(0, 0, width, height);
+    if (!image || !image.data) return false;
+    if (!floodFill(image, x, y, rgb, 40)) return false;
+    this.ctx.putImageData(image, 0, 0);
+    return true;
+  }
+
   // --- сообщения от ведущего (рисующего) ---
 
   remoteBegin(msg) {
@@ -248,6 +390,21 @@ export class Board {
       points: [],
       drawn: 0,
     };
+  }
+
+  remoteFill(msg) {
+    const point = Array.isArray(msg.point) ? msg.point : [0, 0];
+    const stroke = {
+      id: msg.id || "f" + Math.random().toString(36).slice(2, 10),
+      kind: "fill",
+      color: msg.color || "#111827",
+      points: [Number(point[0]) || 0, Number(point[1]) || 0],
+      drawn: 2,
+      sent: 2,
+    };
+    if (this.strokes.some((item) => item.id === stroke.id)) return;
+    this.strokes.push(stroke);
+    this.applyFill(stroke.points[0], stroke.points[1], stroke.color);
   }
 
   remotePoints(msg) {
@@ -310,12 +467,22 @@ export class Board {
   }
 
   snapshot() {
-    const out = this.strokes.map((stroke) => ({
-      id: stroke.id,
-      color: stroke.color,
-      width: stroke.width,
-      points: stroke.points.slice(0, stroke.sent ?? stroke.points.length),
-    }));
+    const out = this.strokes.map((stroke) => {
+      if (stroke.kind === "fill") {
+        return {
+          id: stroke.id,
+          kind: "fill",
+          color: stroke.color,
+          points: [stroke.points[0], stroke.points[1]],
+        };
+      }
+      return {
+        id: stroke.id,
+        color: stroke.color,
+        width: stroke.width,
+        points: stroke.points.slice(0, stroke.sent ?? stroke.points.length),
+      };
+    });
     if (this.live && this.live.points.length) {
       const points = this.live.points.slice(0, this.live.sent ?? this.live.points.length);
       if (points.length) {
