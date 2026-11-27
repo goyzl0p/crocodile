@@ -27,7 +27,6 @@ const PALETTE = [
 ];
 
 const DURATIONS = [60, 90, 120];
-const ROUND_COUNTS = [1, 2, 3, 5];
 
 // --- состояние приложения ---
 
@@ -569,14 +568,14 @@ function renderLobby() {
     button.disabled = !hostMode;
   }
 
-  const rounds = $("rounds");
-  for (const button of rounds.children) {
-    button.classList.toggle(
-      "active",
-      Number(button.dataset.value) === Number(settings.rounds)
-    );
-    button.disabled = !hostMode;
+  const rounds = Math.min(99, Math.max(1, Number(settings.rounds) || 2));
+  const roundsInput = $("rounds-input");
+  if (document.activeElement !== roundsInput) {
+    roundsInput.value = String(rounds);
   }
+  roundsInput.disabled = !hostMode;
+  $("rounds-minus").disabled = !hostMode || rounds <= 1;
+  $("rounds-plus").disabled = !hostMode || rounds >= 99;
 
   $("btn-start").disabled = !hostMode || players.length < 2;
   if (!hostMode) {
@@ -634,13 +633,16 @@ function clearChat() {
 }
 
 function appendChat(msg) {
+  if (msg.to && msg.to !== me.id) return;
   if (msg.restricted && !isDrawer() && !game?.guessed?.includes(me.id)) return;
 
   const log = $("chat-log");
   const row = document.createElement("div");
-  row.className = "msg" + (msg.kind === "system" ? " system" : "");
+  row.className = "msg";
+  if (msg.kind === "system") row.classList.add("system");
+  if (msg.kind === "hint") row.classList.add("hint");
 
-  if (msg.kind === "system") {
+  if (msg.kind === "system" || msg.kind === "hint") {
     row.textContent = msg.text || "";
   } else {
     const name = document.createElement("span");
@@ -678,6 +680,20 @@ function pushSettings(patch) {
     rounds: 2,
   };
   host.setSettings({ ...base, ...patch });
+}
+
+function roundsValue() {
+  return Math.min(99, Math.max(1, Number(game?.settings?.rounds) || 2));
+}
+
+function applyRounds(value) {
+  if (!host) return;
+  const next = Math.min(
+    99,
+    Math.max(1, Math.round(Number(value) || roundsValue()))
+  );
+  $("rounds-input").value = String(next);
+  pushSettings({ rounds: next });
 }
 
 function buildThemes() {
@@ -735,7 +751,10 @@ function buildPalette() {
     button.title = color;
     button.addEventListener("click", () => {
       board.setColor(color);
-      board.setMode("brush");
+      // Keep the fill tool active: people often pick a fill color after
+      // choosing the fill tool. The eraser does not use color, so it
+      // switches back to the brush.
+      if (board.mode === "eraser") board.setMode("brush");
       updateTools();
     });
     box.appendChild(button);
@@ -782,7 +801,6 @@ function init() {
   $("nickname").value = me.name;
   buildThemes();
   buildSeg($("durations"), DURATIONS, (value) => `${value} сек`, "duration");
-  buildSeg($("rounds"), ROUND_COUNTS, (value) => String(value), "rounds");
   buildPalette();
   updateTools();
 
@@ -852,6 +870,19 @@ function init() {
     else net?.send("lobby", {});
   });
 
+  $("rounds-minus").addEventListener("click", () => applyRounds(roundsValue() - 1));
+  $("rounds-plus").addEventListener("click", () => applyRounds(roundsValue() + 1));
+  $("rounds-input").addEventListener("input", (event) => {
+    if (!host) return;
+    const value = parseInt(event.target.value, 10);
+    if (Number.isFinite(value) && value >= 1 && value <= 99) {
+      pushSettings({ rounds: value });
+    }
+  });
+  $("rounds-input").addEventListener("change", (event) => {
+    applyRounds(event.target.value);
+  });
+
   $("chat-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const text = $("chat-input").value.trim();
@@ -872,7 +903,7 @@ function init() {
 
   const pickColor = (event) => {
     board.setColor(event.target.value);
-    board.setMode("brush");
+    if (board.mode === "eraser") board.setMode("brush");
     updateTools();
   };
   $("color-picker").addEventListener("input", pickColor);

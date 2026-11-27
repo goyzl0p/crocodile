@@ -640,6 +640,21 @@ canvas.drawable.mode-fill {
   padding: 4px 8px;
 }
 
+.msg.hint {
+  align-self: flex-start;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.msg.hint::before {
+  content: "💡 ";
+}
+
 .chat-form {
   flex: 0 0 auto;
   display: flex;
@@ -724,6 +739,37 @@ canvas.drawable.mode-fill {
   display: flex;
   gap: 6px;
   margin-bottom: 16px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.stepper .btn {
+  width: 40px;
+  height: 38px;
+  padding: 0;
+  font-size: 19px;
+}
+
+.stepper input {
+  width: 82px;
+  height: 38px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.stepper input::-webkit-outer-spin-button,
+.stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .seg-btn {

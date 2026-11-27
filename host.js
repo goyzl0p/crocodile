@@ -14,6 +14,29 @@ export function normalizeAnswer(value) {
     .trim();
 }
 
+export function editDistance(a, b) {
+  if (a === b) return 0;
+  const cols = b.length + 1;
+  let prev = new Array(cols);
+  for (let j = 0; j < cols; j += 1) prev[j] = j;
+
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = new Array(cols);
+    current[0] = i;
+    for (let j = 1; j < cols; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(
+        prev[j] + 1,
+        current[j - 1] + 1,
+        prev[j - 1] + cost
+      );
+    }
+    prev = current;
+  }
+
+  return prev[b.length];
+}
+
 function byJoin(a, b) {
   return (a.joinedAt || 0) - (b.joinedAt || 0) || String(a.id).localeCompare(String(b.id));
 }
@@ -166,6 +189,11 @@ export class Host {
     this.sendMessage(msg);
   }
 
+  hint(playerId, text) {
+    const msg = { type: "chat", kind: "hint", to: playerId, text };
+    this.sendMessage(msg);
+  }
+
   // --- настройки и старт ---
 
   setSettings(input) {
@@ -175,7 +203,10 @@ export class Host {
     const duration = [60, 90, 120].includes(Number(input?.duration))
       ? Number(input.duration)
       : current.duration;
-    const rounds = Math.min(5, Math.max(1, parseInt(input?.rounds, 10) || current.rounds));
+    const rounds = Math.min(
+      99,
+      Math.max(1, parseInt(input?.rounds, 10) || current.rounds)
+    );
     const themes = Array.isArray(input?.themes)
       ? input.themes.filter((name) => typeof name === "string" && WORD_THEMES[name])
       : current.themes;
@@ -479,19 +510,32 @@ export class Host {
       if (!text) return;
       const playerId = msg.from;
       const name = sender.name;
-
-      if (
+      const activeGuess =
         state.phase === "drawing" &&
         playerId !== state.drawerId &&
         !state.guessed.includes(playerId) &&
-        this.word &&
-        normalizeAnswer(text) === normalizeAnswer(this.word)
-      ) {
+        !!this.word;
+
+      if (activeGuess && normalizeAnswer(text) === normalizeAnswer(this.word)) {
         this.acceptGuess(playerId, name);
         return;
       }
 
-      const restricted = state.phase === "drawing" && state.guessed.includes(playerId);
+      // One or two wrong letters: tell only the sender. The guess itself
+      // stays hidden from other players.
+      if (activeGuess && text.length >= 3) {
+        const distance = editDistance(
+          normalizeAnswer(text),
+          normalizeAnswer(this.word)
+        );
+        if (distance > 0 && distance <= 2) {
+          this.hint(playerId, "Очень близко! Проверь буквы.");
+          return;
+        }
+      }
+
+      const restricted =
+        state.phase === "drawing" && state.guessed.includes(playerId);
       this.chat({ playerId, name, text, restricted });
     }
   }

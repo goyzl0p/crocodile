@@ -177,7 +177,34 @@
                 <h3>Длительность раунда</h3>
                 <div id="durations" class="seg"></div>
                 <h3>Кругов</h3>
-                <div id="rounds" class="seg"></div>
+                <div class="stepper">
+                  <button
+                    id="rounds-minus"
+                    class="btn"
+                    type="button"
+                    aria-label="Меньше кругов"
+                  >
+                    −
+                  </button>
+                  <input
+                    id="rounds-input"
+                    type="number"
+                    min="1"
+                    max="99"
+                    step="1"
+                    value="2"
+                    inputmode="numeric"
+                    aria-label="Количество кругов"
+                  />
+                  <button
+                    id="rounds-plus"
+                    class="btn"
+                    type="button"
+                    aria-label="Больше кругов"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
             </div>
 
