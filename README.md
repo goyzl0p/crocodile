@@ -1,68 +1,66 @@
-# Крокодил
+# Crocodile
 
-Игра «нарисуй и угадай» для друзей. Статика на GitHub Pages, мультиплеер через Supabase Realtime, базы данных нет.
+A draw-and-guess game for friends. Static on GitHub Pages, multiplayer over Supabase Realtime, no database.
 
-<img src="screenshot.png" width="320" alt="Крокодил">
+## What is inside
 
-## Что внутри
+- Rooms by link, up to 99 rounds.
+- The host runs the timer and words; the role passes on leave.
+- Real-time drawing, chat and scores.
+- Rounds of 60/90/120 seconds, topic choice.
 
-- Комнаты по ссылке, до 99 кругов.
-- Хост ведёт таймер и слова; при выходе роль переходит дальше.
-- Рисование в реальном времени, чат и очки.
-- Раунды 60/90/120 секунд, выбор тем.
+## Quick start
 
-## Быстрый старт
+1. Create a free project on [supabase.com](https://supabase.com).
+2. Open **Project Settings → API** and copy **Project URL** and **anon public**.
+3. Put both values into `config.js`.
+4. Run locally: `python3 -m http.server 8000`.
+5. Open two tabs, create a room and send the link.
 
-1. Создай бесплатный проект на [supabase.com](https://supabase.com).
-2. Открой **Project Settings → API** и скопируй **Project URL** и **anon public**.
-3. Вставь оба значения в `config.js`.
-4. Запусти локально: `python3 -m http.server 8000`.
-5. Открой две вкладки, создай комнату и отправь ссылку друзьям.
+## Publish
 
-## Публикация
+1. Upload the files to the repository root on GitHub.
+2. Open **Settings → Pages**.
+3. Source: **Deploy from a branch**, branch **main**, folder **/ (root)**.
+4. The site is at `https://NAME.github.io/REPO/`.
+5. Room link: `.../?room=ABC12`.
 
-1. Загрузи файлы в корень репозитория на GitHub.
-2. Открой **Settings → Pages**.
-3. Source: **Deploy from a branch**, branch **main**, папка **/ (root)**.
-4. Сайт будет на `https://ИМЯ.github.io/РЕПОЗИТОРИЙ/`.
-5. Ссылка на комнату: `.../?room=ABC12`.
+All paths are relative, so the site works in a repository subfolder.
 
-Все пути относительные, поэтому сайт работает в подпапке.
+## Round rules
 
-## Правила раунда
+- The drawer picks one of three words. After 10 seconds the word is picked automatically.
+- The others see a mask. Random letters open at 20 and 10 seconds before the end.
+- Answers ignore case, extra spaces, and `ё` is treated as `е`.
+- A close answer gets a private hint: “Very close”.
+- Both the guesser and the drawer score. Faster answers score more.
+- Players who guessed can use the chat; only the drawer and the guessers see it.
+- When everyone guesses or time runs out, the word is shown. The next turn starts after 4 seconds.
 
-- Рисующий выбирает одно из трёх слов. Через 10 секунд слово выбирается само.
-- Остальные видят маску. На 20-й и 10-й секунде до конца открываются случайные буквы.
-- Ответ сравнивается без регистра, лишних пробелов и с заменой `ё` на `е`.
-- Ответ, близкий к слову, даёт личную подсказку «Очень близко».
-- Очки получают угадавший и рисующий. Чем быстрее ответ, тем больше очков.
-- Угадавшие могут писать в чат; рисующий и угадавшие видят сообщения, остальные нет.
-- Когда угадали все или вышло время, слово открывается. Через 4 секунды новый ход.
+## Tools
 
-## Инструменты
+- Brush: 15 colours and any other colour.
+- Three line widths, eraser, fill.
+- Undo and Clear are visible to all players.
+- Only the current drawer sees the tool panel.
 
-- Кисть: 15 цветов и любой другой.
-- Три толщины, ластик, заливка.
-- «Отменить» и «Очистить» видят все игроки.
-- Панель инструментов видит только рисующий.
-
-## Для разработчика
+## For developers
 
 <details>
-<summary>Файлы и техника</summary>
+<summary>Files and networking</summary>
 
 - `index.html`, `style.css`, `app.js`, `host.js`, `net.js`, `board.js`, `words.js`, `config.js`.
-- `host.js` ведёт правила и таймеры у хоста. `net.js` — обёртка Supabase Realtime.
-- Рисунок идёт в координатах 0..1, поэтому одинаков на телефоне и мониторе.
-- Точки собираются в пакеты раз в 50 мс. Заливка передаётся точкой и цветом.
-- История штрихов хранится в памяти. Новый игрок запрашивает её у рисующего.
-- Таблицы, SQL и RLS не нужны: только Broadcast и Presence.
-- `anon` ключ публичный. `service_role` вставлять нельзя.
+- `host.js` runs the rules and timers on the host. `net.js` wraps Supabase Realtime.
+- Drawing uses 0..1 coordinates, so it looks the same on a phone and a monitor.
+- Points are batched every 50 ms. Fill sends a point and a colour; each client fills the area.
+- Stroke history lives in memory. A new player asks the drawer for it.
+- No tables, SQL or RLS: only Broadcast and Presence.
+- The `anon` key is public. Never put `service_role` in the client.
 
 </details>
 
-## Ограничения
+## Limits
 
-- Комната защищена только кодом: кто знает ссылку, тот войдёт.
-- Слово можно подсмотреть в инструментах разработчика. Это игра для друзей.
-- Бесплатный тариф Supabase ограничивает соединения и сообщения в месяц.
+- A room is protected by its code only: anyone with the link can join.
+- The word can be inspected in devtools. This is a game for friends.
+- The free Supabase plan limits connections and monthly messages.
